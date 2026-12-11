@@ -21,20 +21,31 @@ A tiny Windows app that shrinks huge videos into WhatsApp-friendly files using h
 
 ## Install
 
-### Option A — installer script (recommended)
+### Option A — Installer (recommended)
+
+Go to **[Releases](https://github.com/shelby1ex/video-compressor/releases/latest)**
+and download **`VideoCompressorSetup-<version>.exe`**, then run it.
+
+- Installs for the current user — **no admin rights needed**
+- Creates a **Video Compressor** shortcut on your Desktop
+- Bundles `ffmpeg` and the built-in **mpv** player (nothing else to install)
+- Windows SmartScreen may warn because the installer is unsigned:
+  click **More info → Run anyway**.
+
+### Option B — install.ps1 from source
 
 1. Download this repository (green **Code** button → **Download ZIP**) and extract it.
 2. Right-click `install.ps1` → **Run with PowerShell**
    (or run `powershell -ExecutionPolicy Bypass -File install.ps1` in the folder).
 
-The installer:
+The script:
 
 - copies the app to `%LOCALAPPDATA%\Programs\VideoCompressor`
 - downloads `ffmpeg` and `mpv` (they are too large for GitHub's file limit)
 - creates a **Video Compressor** shortcut on your Desktop
 - launches the app
 
-### Option B — manual
+### Option C — manual
 
 Copy `compress.ps1`, `launch.vbs`, `app.ico` and `version.txt` into a folder, then place:
 
@@ -87,8 +98,9 @@ When a newer version exists, a link appears at the bottom:
 
 > Update available: v1.2.0 - click to install
 
-Click it, confirm and the app downloads the release, replaces its own
-scripts, and restarts automatically. Your videos are never touched.
+Click it, confirm and the app downloads the release's update package,
+replaces its own scripts, and restarts automatically. Your videos are never
+touched and you never need to download source code manually.
 
 You can also click **Check for updates** at any time.
 
@@ -103,14 +115,21 @@ You can also click **Check for updates** at any time.
    git push
    ```
 
-3. The **Release** GitHub Actions workflow creates the release tagged
-   `v1.2.0` automatically.
-   (Or create a release manually on GitHub with tag `v<version>`.)
+3. The **Release** GitHub Actions workflow automatically:
+   - downloads ffmpeg + mpv
+   - builds **`VideoCompressorSetup-<version>.exe`** (Inno Setup installer)
+   - builds a small update package for the in-app updater
+   - publishes both as release assets
 
-All installed apps will offer the update the next time they start.
+Installed apps offer the update the next time they start.
+
+> GitHub always adds auto-generated "Source code" links to a release — that is
+> a platform feature and cannot be removed. The real download is the
+> **Setup .exe** listed above them.
 
 > The repository intentionally does **not** contain `ffmpeg.exe`, `ffprobe.exe`
-> or `mpv` — they exceed GitHub's 100 MB file limit. `install.ps1` fetches them.
+> or `mpv` — they exceed GitHub's 100 MB file limit. CI bundles them into the
+> installer, and `install.ps1` fetches them for source installs.
 
 ## Project layout
 
@@ -118,9 +137,10 @@ All installed apps will offer the update the next time they start.
 | --- | --- |
 | `compress.ps1` | The whole WinForms app (UI, ffmpeg pipeline, updater) |
 | `launch.vbs` | Starts PowerShell hidden, no console window |
+| `installer/VideoCompressor.iss` | Inno Setup script — builds the Setup .exe |
 | `install.ps1` | Installs the app + downloads binaries + desktop shortcut |
 | `version.txt` | Current version, checked against GitHub Releases |
-| `.github/workflows/release.yml` | Auto-creates a release on version bump |
+| `.github/workflows/release.yml` | Builds the installer and publishes the release |
 
 ## Third-party components
 

@@ -198,6 +198,12 @@ function Get-LatestReleaseSync {
     }
 }
 
+function Get-ReleaseUpdateUrl($Release) {
+    $asset = @($Release.assets) | Where-Object { $_.name -like 'VideoCompressor-update-*.zip' } | Select-Object -First 1
+    if ($asset) { return $asset.browser_download_url }
+    return ($script:RepoZipUrl -f $Release.tag_name)
+}
+
 function Start-UpdateCheck {
     param([bool]$Manual)
     if ($script:updatePhase -eq 'checking' -or $script:updatePhase -eq 'downloading' -or $script:updatePhase -eq 'installing') { return }
@@ -233,7 +239,8 @@ function Start-UpdateDownload {
     $script:updateZipPath = Join-Path $env:TEMP ('vc_update_' + [guid]::NewGuid().ToString('N') + '.zip')
     try {
         $script:updateWc = New-UpdateWebClient
-        $url = $script:RepoZipUrl -f $script:latestTag
+        $url = $script:latestUpdateUrl
+        if (-not $url) { $url = $script:RepoZipUrl -f $script:latestTag }
         $script:updateTask = $script:updateWc.DownloadFileTaskAsync($url, $script:updateZipPath)
     } catch {
         $script:updatePhase = ''
@@ -329,6 +336,7 @@ function Poll-Update {
         if (Test-NewerRelease $rel.tag_name) {
             $script:updatePhase = 'ready'
             $script:latestTag = $rel.tag_name
+            $script:latestUpdateUrl = Get-ReleaseUpdateUrl $rel
             $script:updateLink.Text = "Update available: $($rel.tag_name) - click to install"
             $script:updateLink.Enabled = $true
             if ($wasManual) {
@@ -371,6 +379,8 @@ if ($TestUpdate) {
         $rel = Get-LatestReleaseSync
         "Latest release: $($rel.tag_name)"
         "Published: $($rel.published_at)"
+        $pkg = @($rel.assets) | Where-Object { $_.name -like 'VideoCompressor-update-*.zip' } | Select-Object -First 1
+        if ($pkg) { "Update package: $($pkg.name)" } else { "Update package: tag archive (fallback)" }
         if (Test-NewerRelease $rel.tag_name) {
             "UPDATE AVAILABLE (local v$($script:AppVersion))"
         } else {
@@ -395,7 +405,7 @@ if ($TestUpdateApply) {
         $zipPath = Join-Path $env:TEMP ('vc_apply_' + [guid]::NewGuid().ToString('N') + '.zip')
         $wc = New-UpdateWebClient
         try {
-            $wc.DownloadFile(($script:RepoZipUrl -f $tag), $zipPath)
+            $wc.DownloadFile((Get-ReleaseUpdateUrl $rel), $zipPath)
         } finally {
             $wc.Dispose()
         }
@@ -613,6 +623,7 @@ $script:updateWc = $null
 $script:updateTask = $null
 $script:latestTag = $null
 $script:latestRelease = $null
+$script:latestUpdateUrl = $null
 $script:updateZipPath = $null
 
 $script:updateTimer = New-Object Windows.Forms.Timer

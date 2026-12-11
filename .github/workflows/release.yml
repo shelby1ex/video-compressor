@@ -12,49 +12,77 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Read version
         id: version
+        shell: pwsh
         run: |
-          VERSION="$(tr -d '[:space:]' < version.txt)"
-          if [ -z "$VERSION" ]; then
-            echo "version.txt is empty" >&2
-            exit 1
-          fi
-          echo "value=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Releasing v$VERSION"
+          $v = (Get-Content version.txt -Raw).Trim()
+          if (-not $v) { throw 'version.txt is empty' }
+          "value=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Releasing v$v"
 
-      - name: Check whether the release already exists
-        id: check
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download ffmpeg
+        shell: pwsh
         run: |
-          if gh release view "v${{ steps.version.outputs.value }}" >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg
+          $ff = Get-ChildItem ffmpeg -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          $fp = Get-ChildItem ffmpeg -Recurse -Filter ffprobe.exe | Select-Object -First 1
+          if (-not $ff -or -not $fp) { throw 'ffmpeg binaries not found in archive' }
+          New-Item -ItemType Directory -Force installer\bin | Out-Null
+          Copy-Item $ff.FullName installer\bin\ffmpeg.exe
+          Copy-Item $fp.FullName installer\bin\ffprobe.exe
+
+      - name: Download mpv player
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $rel = Invoke-RestMethod 'https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest' -Headers @{ 'User-Agent' = 'VideoCompressor-CI' }
+          $asset = $rel.assets | Where-Object { $_.name -like 'mpv-x86_64-*.7z' } | Select-Object -First 1
+          if (-not $asset) { throw 'mpv build not found in latest release' }
+          Invoke-WebRequest $asset.browser_download_url -OutFile mpv.7z
+          New-Item -ItemType Directory -Force installer\bin\mpv | Out-Null
+          & 'C:\Program Files\7-Zip\7z.exe' x mpv.7z '-oinstaller\bin\mpv' -y | Out-Null
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $v = '${{ steps.version.outputs.value }}'
+          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' "/DMyAppVersion=$v" 'installer\VideoCompressor.iss'
+          if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
+
+      - name: Build update package
+        shell: pwsh
+        run: |
+          $v = '${{ steps.version.outputs.value }}'
+          Compress-Archive -Path compress.ps1,launch.vbs,app.ico,version.txt -DestinationPath "installer\Output\VideoCompressor-update-$v.zip" -Force
 
       - name: Create GitHub release
-        if: steps.check.outputs.exists == 'false'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.value }}
           name: Video Compressor v${{ steps.version.outputs.value }}
           make_latest: true
           body: |
-            Video Compressor v${{ steps.version.outputs.value }}
+            ## Video Compressor v${{ steps.version.outputs.value }}
 
-            ## Install / update
-            Open the app and click **Check for updates** — it will install this
-            release automatically and restart.
+            **Download `VideoCompressorSetup-${{ steps.version.outputs.value }}.exe` and run it.**
+            One-click install — no admin rights needed. It bundles ffmpeg and the
+            built-in mpv player, so HEVC videos play with no codec downloads.
 
-            New users: download this repository, extract it and run `install.ps1`.
+            Already installed? The app will offer this update automatically.
 
-            ## Notes
-            `ffmpeg`, `ffprobe` and the built-in `mpv` player are not part of the
-            source archive (GitHub file-size limit). `install.ps1` downloads them.
+            *Windows 10/11, 64-bit.*
+          files: |
+            installer/Output/VideoCompressorSetup-*.exe
+            installer/Output/VideoCompressor-update-*.zip

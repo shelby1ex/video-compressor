@@ -1,13 +1,16 @@
-# Third-party binaries (downloaded by install.ps1)
+# Third-party binaries (downloaded by install.ps1 or CI)
 ffmpeg.exe
 ffprobe.exe
 mpv/
+installer/bin/
+installer/Output/
 *.7z
 7zr.exe
 
 # Archives and logs
 *.zip
 *.log
+iscc.log
 
 # Local build output
 *.mp4
