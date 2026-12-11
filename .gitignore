@@ -1,0 +1,13 @@
+# Third-party binaries (downloaded by install.ps1)
+ffmpeg.exe
+ffprobe.exe
+mpv/
+*.7z
+7zr.exe
+
+# Archives and logs
+*.zip
+*.log
+
+# Local build output
+*.mp4
