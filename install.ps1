@@ -58,7 +58,7 @@ try {
     if (-not (Test-Path (Join-Path $AppDir 'ffmpeg.exe')) -or -not (Test-Path (Join-Path $AppDir 'ffprobe.exe'))) {
         Write-Step "Downloading ffmpeg (about 100 MB, one time)"
         $zip = Join-Path $TempRoot 'ffmpeg.zip'
-        Download-File 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' $zip
+        Download-File 'https://github.com/BtbN/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-win64-gpl.zip' $zip
         $extract = Join-Path $TempRoot 'ffmpeg'
         Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
         $ff = Get-ChildItem -LiteralPath $extract -Recurse -Filter 'ffmpeg.exe' | Select-Object -First 1

@@ -146,7 +146,7 @@ Installed apps offer the update the next time they start.
 
 Not included in this repository; downloaded by `install.ps1`:
 
-- [ffmpeg](https://ffmpeg.org/) — Windows essentials build by [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) (GPL)
+- [ffmpeg](https://ffmpeg.org/) — static Windows build by [BtbN](https://github.com/BtbN/FFmpeg-Builds) (GPL)
 - [mpv](https://mpv.io/) — Windows build by [shinchiro](https://github.com/shinchiro/mpv-winbuild-cmake) (GPL/LGPL)
 
 ## License

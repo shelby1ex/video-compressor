@@ -258,10 +258,13 @@ function Expand-AppUpdateArchive([string]$ZipPath) {
         New-Item -ItemType Directory -Force -Path $tmp | Out-Null
         Expand-Archive -LiteralPath $ZipPath -DestinationPath $tmp -Force
         $root = Get-ChildItem -LiteralPath $tmp -Directory | Select-Object -First 1
-        if (-not $root) { throw 'The update archive was empty.' }
+        $srcDir = $tmp
+        if ($root -and (Test-Path -LiteralPath (Join-Path $root.FullName 'compress.ps1'))) {
+            $srcDir = $root.FullName
+        }
         $copied = 0
         foreach ($name in $script:UpdateFiles) {
-            $from = Join-Path $root.FullName $name
+            $from = Join-Path $srcDir $name
             if (Test-Path -LiteralPath $from) {
                 Copy-Item -LiteralPath $from -Destination (Join-Path $script:AppDir $name) -Force
                 $copied++
