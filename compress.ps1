@@ -1,4 +1,4 @@
-param([switch]$SelfTest, [string]$TestEncode, [switch]$TestUpdate)
+param([switch]$SelfTest, [string]$TestEncode, [switch]$TestUpdate, [switch]$TestUpdateApply)
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -245,14 +245,11 @@ function Start-UpdateDownload {
     $script:updateTimer.Start()
 }
 
-function Install-DownloadedUpdate {
-    $tag = $script:latestTag
-    $zip = $script:updateZipPath
+function Expand-AppUpdateArchive([string]$ZipPath) {
     $tmp = Join-Path $env:TEMP ('vc_update_' + [guid]::NewGuid().ToString('N'))
-    $script:updatePhase = 'installing'
     try {
         New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-        Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
+        Expand-Archive -LiteralPath $ZipPath -DestinationPath $tmp -Force
         $root = Get-ChildItem -LiteralPath $tmp -Directory | Select-Object -First 1
         if (-not $root) { throw 'The update archive was empty.' }
         $copied = 0
@@ -269,6 +266,18 @@ function Install-DownloadedUpdate {
             $line = Get-Content $newVerFile -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($line) { $script:AppVersion = $line.Trim() }
         }
+        return $script:AppVersion
+    } finally {
+        Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Install-DownloadedUpdate {
+    $tag = $script:latestTag
+    $zip = $script:updateZipPath
+    $script:updatePhase = 'installing'
+    try {
+        [void](Expand-AppUpdateArchive $zip)
         $script:updatePhase = ''
         $script:versionLabel.Text = 'Version ' + $script:AppVersion
         [Windows.Forms.MessageBox]::Show("Updated to $tag.`n`nThe app will now restart.", 'Video Compressor', 'OK', 'Information') | Out-Null
@@ -277,7 +286,6 @@ function Install-DownloadedUpdate {
         $script:form.Close()
     } finally {
         Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 
@@ -371,6 +379,32 @@ if ($TestUpdate) {
         exit 0
     } catch {
         "UPDATE CHECK FAILED: $($_.Exception.Message)"
+        exit 1
+    }
+}
+
+if ($TestUpdateApply) {
+    try {
+        $rel = Get-LatestReleaseSync
+        if (-not (Test-NewerRelease $rel.tag_name)) {
+            "ALREADY UP TO DATE (local v$($script:AppVersion))"
+            exit 0
+        }
+        $tag = $rel.tag_name
+        "Downloading $tag..."
+        $zipPath = Join-Path $env:TEMP ('vc_apply_' + [guid]::NewGuid().ToString('N') + '.zip')
+        $wc = New-UpdateWebClient
+        try {
+            $wc.DownloadFile(($script:RepoZipUrl -f $tag), $zipPath)
+        } finally {
+            $wc.Dispose()
+        }
+        $newVersion = Expand-AppUpdateArchive $zipPath
+        Remove-Item -LiteralPath $zipPath -Force -ErrorAction SilentlyContinue
+        "UPDATED TO v$newVersion"
+        exit 0
+    } catch {
+        "UPDATE APPLY FAILED: $($_.Exception.Message)"
         exit 1
     }
 }
